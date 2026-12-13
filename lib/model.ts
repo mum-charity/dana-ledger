@@ -420,6 +420,56 @@ function moveMemberTo(s: State, id: string, to: number): boolean {
   return true;
 }
 
+/** What removeFromYear took away, so 撤销 can put it back: the people as they were, and the receipts. */
+export interface YearRemoval {
+  members: Member[];
+  receipts: Receipt[];
+}
+/**
+ * What taking someone off the list from `year` on would do. Their receipts from January of that
+ * year on go. Someone with anything before that year (months on the list, or a receipt) is kept,
+ * stopped at the December before; someone with nothing before it is deleted.
+ */
+function fromYearPlan(s: State, m: Member, year: number): { receipts: Receipt[]; deletes: boolean } {
+  const first = `${year}-01`;
+  const receipts = s.receipts.filter((r) => r.memberId === m.id && r.month >= first);
+  const earlier = s.receipts.some((r) => r.memberId === m.id && r.month < first);
+  return { receipts, deletes: m.startMonth >= first && !earlier };
+}
+/** Take people off a fund's list from `year` on. Earlier years stay exactly as they were. */
+function removeFromYear(s: State, ids: string[], year: number): YearRemoval {
+  if (!Number.isInteger(year)) fail('年份不对');
+  const first = `${year}-01`;
+  const lastBefore = `${year - 1}-12`;
+  const out: YearRemoval = { members: [], receipts: [] };
+  for (const id of new Set(ids)) {
+    const m = getMember(s, id);
+    if (!m) continue;
+    const plan = fromYearPlan(s, m, year);
+    out.members.push({ ...m });
+    out.receipts.push(...plan.receipts);
+    const gone = new Set(plan.receipts);
+    s.receipts = s.receipts.filter((r) => !gone.has(r));
+    if (plan.deletes) {
+      s.members = s.members.filter((x) => x !== m);
+    } else {
+      // On the list from before that year, or only paid for a month before it: keep those months.
+      if (m.startMonth >= first) m.startMonth = s.receipts.filter((r) => r.memberId === m.id).map((r) => r.month).sort()[0];
+      if (!m.endMonth || m.endMonth > lastBefore) m.endMonth = lastBefore;
+    }
+  }
+  return out;
+}
+/** 撤销 for removeFromYear: the people come back as they were, with their receipts. */
+function restoreFromYear(s: State, removed: YearRemoval): void {
+  for (const was of removed.members) {
+    const m = getMember(s, was.id);
+    if (m) Object.assign(m, { startMonth: was.startMonth, endMonth: was.endMonth });
+    else if (getFund(s, was.fundId)) s.members.push({ ...was });
+  }
+  removed.receipts.forEach((r) => restoreReceipt(s, r));
+}
+
 /**
  * Parse pasted lines like "陈美玲 10", "3. 林志明、黄淑芬 20", "Wong Mei Ling RM3".
  * Leading list numbers are dropped; a trailing number is the monthly amount.
@@ -699,6 +749,7 @@ const L = {
   // mutations
   addFund, updateFund, deleteFund, setMonthNote,
   addMember, updateMember, deleteMember, moveMember, moveMemberTo, parseBulkMembers, addMembersBulk,
+  fromYearPlan, removeFromYear, restoreFromYear,
   setReceipt, removeReceipt, restoreReceipt, nextUnpaidMonths, prepay,
   addPayout, updatePayout, removePayout, restorePayout,
   // offerings

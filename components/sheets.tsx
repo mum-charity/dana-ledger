@@ -379,6 +379,75 @@ function BulkSheet({ fundId }: { fundId: string }) {
   );
 }
 
+/** A number as she types it: 39, ３９ or No.39. NaN when it is not one. */
+const parseNo = (text: string) => {
+  const t = text.trim().replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0)).replace(/^no\.?\s*/i, '');
+  return /^\d{1,4}$/.test(t) ? +t : NaN;
+};
+
+/**
+ * Take a run of people off a fund from one year on, by the numbers beside their names. Their
+ * receipts from that January on go; earlier years stay as they were (see L.removeFromYear).
+ */
+function FromYearSheet({ fundId, year }: { fundId: string; year: number }) {
+  const [fromText, setFromText] = useState('');
+  const [toText, setToText] = useState('');
+  const [error, setError] = useState('');
+  const from = parseNo(fromText);
+  const to = toText.trim() ? parseNo(toText) : from;
+  const picked = from <= to ? L.yearGrid(S.state, fundId, year).rows.filter((r) => r.no >= from && r.no <= to) : [];
+  const plans = picked.map((r) => ({ no: r.no, m: r.member, ...L.fromYearPlan(S.state, r.member, year) }));
+  const receipts = plans.flatMap((p) => p.receipts);
+  const total = receipts.reduce((t, r) => t + r.amount, 0);
+  const goneWhat = receipts.length ? `，和他们 ${year} 年起的 ${receipts.length} 笔收款（${money(total)}）` : '';
+
+  const submit = async () => {
+    setError('');
+    if (Number.isNaN(from)) return setError('请填写从第几号开始，例如 39');
+    if (Number.isNaN(to)) return setError('到第几号不对，例如 50；只删一个人就留空');
+    if (to < from) return setError('后面的号码不能比前面的小');
+    if (!plans.length) return setError(`${year}年的全年表没有第 ${from}${to !== from ? ` 到 ${to}` : ''} 号`);
+    const yes = await confirmBox({
+      title: `从 ${year} 年起删除 ${plans.length} 人？`,
+      message: <>{`会删除第 ${plans[0].no}${plans.length > 1 ? ` 到 ${plans[plans.length - 1].no}` : ''} 号${goneWhat}。`}{receipts.length ? <strong>{`从 ${year} 年起，结余会少 ${money(total)}。`}</strong> : null}{`${year - 1} 年和以前的记录不变。`}</>,
+      ok: '是，删除',
+      danger: true,
+    });
+    if (!yes) return;
+    const removed = mutate((s) => L.removeFromYear(s, plans.map((p) => p.m.id), year));
+    closeSheet();
+    showToast(`已从 ${year} 年起删除 ${removed.members.length} 人`, { actionLabel: '撤销', action: () => mutate((s) => L.restoreFromYear(s, removed)) });
+  };
+
+  return (
+    <SheetShell title={`从 ${year} 年起删除`} sub={`${year - 1} 年和以前的记录不变`} error={error} onSubmit={submit}>
+      <div className="field-pair">
+        <label className="field"><span className="field-label">从第几号</span>
+          <input className="input" name="from" inputMode="numeric" autoComplete="off" placeholder="例如 39" data-autofocus="" onChange={(e) => { setFromText(e.target.value); setError(''); }} /></label>
+        <label className="field"><span className="field-label">到第几号</span>
+          <input className="input" name="to" inputMode="numeric" autoComplete="off" placeholder="只删一人就留空" onChange={(e) => { setToText(e.target.value); setError(''); }} /></label>
+      </div>
+      <p className="hint">号码就是名字左边的号码。他们 {year} 年起的收款会一起删除；{year} 年以前有记录的人留在名单上，只到 {year - 1} 年 12 月。</p>
+      <div className="bulk-preview" data-role="preview">
+        {plans.length ? (
+          <>
+            <p className="section-label">{`会删除 ${plans.length} 人${goneWhat}：`}</p>
+            <ol className="preview-list">
+              {plans.map((p) => (
+                <li key={p.m.id}>
+                  <span>{`${p.no}. ${p.m.name}`}</span>
+                  <span className="muted">{p.receipts.length ? `${p.receipts.length} 笔 ${money(p.receipts.reduce((t, r) => t + r.amount, 0))}` : '没有收款'}{p.deletes ? '' : ` · 留到 ${year - 1} 年`}</span>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : null}
+      </div>
+      <div className="sheet-actions"><button type="submit" className="btn btn-danger-solid btn-block" data-role="from-year-submit">{plans.length ? `删除 ${plans.length} 人` : '删除'}</button></div>
+    </SheetShell>
+  );
+}
+
 // ---------------------------------------------------------------- fund sheet
 function FundSheet({ id }: { id: string | null }) {
   const f = useOpened(() => (id ? L.getFund(S.state, id) : null));
@@ -492,6 +561,7 @@ export const SHEETS: Record<SheetType, ComponentType<any>> = {
   offering: OfferingSheet,
   member: MemberSheet,
   bulk: BulkSheet,
+  fromYear: FromYearSheet,
   fund: FundSheet,
   note: NoteSheet,
   install: InstallSheet,
