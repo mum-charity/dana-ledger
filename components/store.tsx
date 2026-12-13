@@ -18,7 +18,7 @@ export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION;
 const BACKUP_NAG_DAYS = 14;
 
 /** The forms in components/sheets.tsx, by the name openSheet() takes. */
-export type SheetType = 'receipt' | 'payout' | 'offering' | 'member' | 'bulk' | 'fund' | 'note' | 'install';
+export type SheetType = 'receipt' | 'payout' | 'offering' | 'member' | 'bulk' | 'remove' | 'fund' | 'note' | 'install';
 export interface ConfirmOptions {
   title: string;
   message?: ReactNode;

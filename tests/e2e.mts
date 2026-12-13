@@ -1014,22 +1014,23 @@ function check(cond: unknown, msg: string) {
     await pg.click('text=打印 / 存成 PDF');
     check((await pg.evaluate(() => window.__printed)) === 1, '打印 asks the browser to print');
 
-    // 选择要删除的人: tick names in this year's list; the ticked ones go from 2026 on; 撤销 puts it all back
-    const gridNames = () => pg.locator('.grid .gname').allInnerTexts();
+    // 名单 → 选择要删除的人: tick names, then choose from which year they go; 撤销 puts it all back
     const yearEnd = () => pg.locator('.year-totals .summary-total dd').innerText();
     const pickRow = (name: string) => pg.locator('.pick-list .roster-main', { hasText: name });
+    const preview = () => txt('.sheet [data-role=preview]');
+    await pg.click('.tab:has-text("名单")');
+    await pg.waitForSelector('.roster');
     await pg.click('[data-action=pick-start]');
     await pg.waitForSelector('.pick-list');
-    check(!(await pg.locator('.grid').count()) && !(await pg.locator('.period-btn').count()) && (await pg.locator('.pick-list .roster-main').allInnerTexts()).length === 3,
-      '选择要删除的人 swaps the table for a list of the year\'s 3 people, and the year cannot change meanwhile');
+    check(!(await pg.locator('.drag-handle').count()) && !(await pg.locator('text=＋ 添加一人').count()) && (await pg.locator('.pick-list .roster-main').count()) === 3,
+      '选择要删除的人 turns the rows into tick boxes, without the add buttons or the drag handles');
     check(await pg.locator('[data-action=pick-delete]').isDisabled() && (await txt('[data-action=pick-delete]')) === '请先打勾', 'with nothing ticked, the delete button waits');
     await pickRow('阿福').click();
     await pickRow('阿花').click();
     await pickRow('阿明').click();
     await pickRow('阿福').click();
     check((await pickRow('阿花').getAttribute('aria-checked')) === 'true' && (await pickRow('阿福').getAttribute('aria-checked')) === 'false'
-      && (await txt('[data-action=pick-delete]')) === '删除 2 人', 'a tap ticks a name and a second tap unticks it; the button counts the ticks');
-    check((await pickRow('阿花').innerText()).includes('2026年收到 1 次，共 RM 20') && (await pickRow('阿明').innerText()).includes('2026年没有收款'), 'each name says what it has in 2026');
+      && (await txt('[data-action=pick-delete]')) === '删除 2 人' && !(await pg.locator('#sheet.open').count()), 'a tap ticks a name instead of opening it, a second tap unticks it, and the button counts the ticks');
     await pg.screenshot({ path: path.join(shotDir, '51-pick-to-delete.png'), animations: 'disabled' });
     const fontWas = await pg.evaluate(() => document.documentElement.dataset.font!);
     await pg.evaluate(() => { document.documentElement.dataset.font = 'xlarge'; });
@@ -1037,25 +1038,49 @@ function check(cond: unknown, msg: string) {
     await pg.screenshot({ path: path.join(shotDir, '51-pick-to-delete-xlarge.png'), animations: 'disabled' });
     await pg.evaluate((f) => { document.documentElement.dataset.font = f; }, fontWas);
     await pg.click('[data-action=pick-delete]');
+    await pg.waitForSelector('#sheet.open .sheet');
+    check((await pg.inputValue('.sheet select[name=year]')) === '2027' && (await preview()).includes('没有收款要删除') && (await preview()).includes('留到 2026 年'),
+      'deleting asks from which year, starting at 2027, so nothing recorded is lost');
+    await pg.selectOption('.sheet select[name=year]', '2026');
+    check((await preview()).includes('会删除 2 人，和他们 2026 年起的 1 笔收款（RM 20）') && (await txt('.sheet-sub')) === '2025 年和以前的记录不变', 'from 2026, the sheet shows 阿花\'s RM 20 going with them');
+    await pg.screenshot({ path: path.join(shotDir, '52-remove-sheet.png'), animations: 'disabled' });
+    await save();
     await pg.waitForSelector('#confirm.open .confirm');
-    check((await txt('#confirm-title')) === '从 2026 年起删除 2 人？' && (await txt('#confirm-msg')).includes('结余会少 RM 20') && (await txt('#confirm-msg')).includes('2025 年和以前的记录不变'),
-      'it asks first, with the money and that earlier years stay');
+    check((await txt('#confirm-title')) === '也删除 1 笔收款？' && (await txt('#confirm-msg')).includes('结余会少 RM 20') && (await txt('#confirm-msg')).includes('2025 年和以前的记录不变'),
+      'when money would go, it asks once more, with the amount');
     await pg.click('.confirm [data-action=confirm-no]');
-    check((await pickRow('阿花').getAttribute('aria-checked')) === 'true', 'saying no keeps the ticks');
+    check((await pg.locator('#sheet.open .sheet').count()) === 1, 'saying no leaves the sheet open');
+    await pg.keyboard.press('Escape');
+    await closed();
+    check((await pickRow('阿花').getAttribute('aria-checked')) === 'true', 'closing the sheet keeps the ticks');
     await pg.click('[data-action=pick-cancel]');
-    await pg.waitForSelector('.grid');
-    check((await gridNames()).join() === '阿福,阿花,阿明', '取消 goes back to the table, with nobody removed');
+    check((await rosterNames()).join() === '阿福,阿花,阿明' && (await pg.locator('.drag-handle').count()) === 3, '取消 goes back to the list, with nobody removed');
+    // 阿明 from 2027, as the sheet starts: nothing recorded goes, so it does not ask again, and he stops at December
     await pg.click('[data-action=pick-start]');
-    check(!(await pg.locator('.pick-list [aria-checked=true]').count()), 'and starts again with nothing ticked');
+    check(!(await pg.locator('.pick-list [aria-checked=true]').count()), 'picking starts again with nothing ticked');
+    await pickRow('阿明').click();
+    await pg.click('[data-action=pick-delete]');
+    await save();
+    await closed();
+    check(!(await pg.locator('#confirm.open').count()) && (await txt('.roster-item:has-text("阿明")')).includes('到2026年12月') && !(await pg.locator('.pick-list').count()),
+      'from 2027, 阿明 stops at December 2026 without a second question');
+    await pg.click('.toast-btn');
+    check(!(await txt('.roster-item:has-text("阿明")')).includes('到2026年12月'), '撤销 puts him back as he was');
+    // 阿花 and 阿明 from 2026: both joined this year, so both go, with 阿花's RM 20
+    await pg.click('[data-action=pick-start]');
     await pickRow('阿花').click();
     await pickRow('阿明').click();
     await pg.click('[data-action=pick-delete]');
+    await pg.selectOption('.sheet select[name=year]', '2026');
+    await save();
     await pg.click('.confirm [data-action=confirm-yes]');
-    await pg.waitForSelector('.grid');
-    check((await gridNames()).join() === '阿福' && (await yearEnd()).includes('105') && (await txt('#toast')).includes('已从 2026 年起删除 2 人'),
-      '阿花 and 阿明 are gone from 2026, and the year ends RM 20 lower');
+    await closed();
+    check((await rosterNames()).join() === '阿福' && (await txt('#toast')).includes('已从 2026 年起删除 2 人'), '阿花 and 阿明 are deleted');
     await pg.click('.toast-btn');
-    check((await gridNames()).join() === '阿福,阿花,阿明' && (await yearEnd()).includes('125') && (await pg.locator('[aria-label="阿花 2026年12月 已收 20"]').count()) === 1, '撤销 brings them back in their places, with 阿花\'s RM 20');
+    check((await rosterNames()).join() === '阿福,阿花,阿明', '撤销 brings them back in their places');
+    await pg.click('.tab:has-text("全年表")');
+    await pg.waitForSelector('.grid');
+    check((await yearEnd()).includes('125') && (await pg.locator('[aria-label="阿花 2026年12月 已收 20"]').count()) === 1, 'and 阿花\'s RM 20 is back in the year table');
     await pg.click('.period-btn[aria-label=上一年]');
     check((await txt('.period-title')) === '2025年' && (await txt('main')).includes('2025年还没有名单'), '‹ goes to 2025, which has no list');
     await pg.click('.period-btn[aria-label=下一年]');

@@ -379,6 +379,60 @@ function BulkSheet({ fundId }: { fundId: string }) {
   );
 }
 
+/**
+ * 名单 → 选择要删除的人 → 删除: from which year the ticked people go. It starts at next year, so
+ * nothing she has recorded is lost unless she picks an earlier one. L.removeFromYear does the rest:
+ * their receipts from that January on go, and earlier years stay as they were.
+ */
+function RemoveSheet({ fundId, ids, onDone }: { fundId: string; ids: string[]; onDone: () => void }) {
+  const people = useOpened(() => L.fundMembers(S.state, fundId).map((m, i) => ({ m, no: i + 1 })).filter((p) => ids.includes(p.m.id)));
+  const now = thisYear();
+  const earliest = Math.min(now, ...people.map((p) => +p.m.startMonth.slice(0, 4)), ...S.state.receipts.filter((r) => ids.includes(r.memberId)).map((r) => +r.month.slice(0, 4)));
+  const years: number[] = [];
+  for (let y = now + 1; y >= earliest; y--) years.push(y);
+  const [year, setYear] = useState(now + 1);
+  const plans = people.map((p) => ({ ...p, ...L.fromYearPlan(S.state, p.m, year) }));
+  const receipts = plans.flatMap((p) => p.receipts);
+  const total = receipts.reduce((t, r) => t + r.amount, 0);
+
+  const submit = async () => {
+    if (receipts.length) {
+      const yes = await confirmBox({
+        title: `也删除 ${receipts.length} 笔收款？`,
+        message: <>{`他们 ${year} 年起的收款共 ${money(total)}，`}<strong>{`结余会少 ${money(total)}`}</strong>{`。${year - 1} 年和以前的记录不变。`}</>,
+        ok: '是，删除',
+        danger: true,
+      });
+      if (!yes) return;
+    }
+    const removed = mutate((s) => L.removeFromYear(s, ids, year));
+    closeSheet();
+    onDone();
+    showToast(`已从 ${year} 年起删除 ${removed.members.length} 人`, { actionLabel: '撤销', action: () => mutate((s) => L.restoreFromYear(s, removed)) });
+  };
+
+  return (
+    <SheetShell title={`删除 ${people.length} 人`} sub={`${year - 1} 年和以前的记录不变`} onSubmit={submit}>
+      <label className="field"><span className="field-label">从哪一年起删除</span>
+        <select className="input" name="year" value={year} onChange={(e) => setYear(+e.target.value)}>
+          {years.map((y) => <option key={y} value={y}>{`${y} 年起${y === now + 1 ? '（今年的记录保留）' : y === now ? '（今年的记录也删除）' : ''}`}</option>)}
+        </select></label>
+      <div className="bulk-preview" data-role="preview">
+        <p className="section-label">{receipts.length ? `会删除 ${people.length} 人，和他们 ${year} 年起的 ${receipts.length} 笔收款（${money(total)}）：` : `会删除 ${people.length} 人，没有收款要删除：`}</p>
+        <ol className="preview-list">
+          {plans.map((p) => (
+            <li key={p.m.id}>
+              <span>{`${p.no}. ${p.m.name}`}</span>
+              <span className="muted">{p.receipts.length ? `${p.receipts.length} 笔 ${money(p.receipts.reduce((t, r) => t + r.amount, 0))}` : '没有收款'}{p.deletes ? '' : ` · 留到 ${year - 1} 年`}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="sheet-actions"><button type="submit" className="btn btn-danger-solid btn-block" data-role="remove-submit">{`删除 ${people.length} 人`}</button></div>
+    </SheetShell>
+  );
+}
+
 // ---------------------------------------------------------------- fund sheet
 function FundSheet({ id }: { id: string | null }) {
   const f = useOpened(() => (id ? L.getFund(S.state, id) : null));
@@ -492,6 +546,7 @@ export const SHEETS: Record<SheetType, ComponentType<any>> = {
   offering: OfferingSheet,
   member: MemberSheet,
   bulk: BulkSheet,
+  remove: RemoveSheet,
   fund: FundSheet,
   note: NoteSheet,
   install: InstallSheet,

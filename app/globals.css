@@ -386,7 +386,7 @@ b, strong { font-weight: 700; }
 .roster-item { display: flex; align-items: center; border-top: 1px solid var(--border); }
 .roster-item:first-child { border-top: 0; }
 .roster-item.ended .pname { color: var(--muted); }
-/* 全年表 → 选择要删除的人: tick the people to take off from that year. The bar stays at the bottom of the screen. */
+/* 名单 → 选择要删除的人: a tap ticks a person. The bar with 取消 and 删除 stays at the bottom of the screen. */
 .pick-start { align-self: flex-end; min-height: 44px; padding: 0 14px; font-size: 0.95rem; }
 .pick-list .pinfo { flex: 1; }
 .pick-box { flex: none; width: 34px; height: 34px; margin-right: 6px; border-radius: 8px; border: 2.5px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; font-weight: 800; }
