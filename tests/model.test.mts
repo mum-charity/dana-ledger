@@ -137,6 +137,50 @@ test('members with receipts cannot be deleted; others can', () => {
   assert.equal(L.getMember(s, c.id), null);
 });
 
+test('removeFromYear takes people off from a year on, and leaves the years before alone', () => {
+  const s = L.emptyState();
+  const fund = L.addFund(s, { name: '福生', opening: 0 });
+  const old = L.addMember(s, { fundId: fund.id, name: '去年起', pledge: 200, startMonth: '2025-06' });
+  const fresh = L.addMember(s, { fundId: fund.id, name: '今年起', pledge: 200, startMonth: '2026-01' });
+  const early = L.addMember(s, { fundId: fund.id, name: '今年起但去年先付', pledge: 200, startMonth: '2026-01' });
+  const other = L.addMember(s, { fundId: fund.id, name: '不动', pledge: 200, startMonth: '2026-01' });
+  const pay = (m: { id: string }, month: string) => L.setReceipt(s, { memberId: m.id, month, amount: 200, date: `${month}-01` });
+  ['2025-11', '2025-12', '2026-01', '2026-02', '2027-01'].forEach((mo) => pay(old, mo));
+  ['2026-01', '2026-02', '2026-03'].forEach((mo) => pay(fresh, mo));
+  ['2025-12', '2026-01'].forEach((mo) => pay(early, mo));
+  pay(other, '2026-01');
+  const before = structuredClone(s);
+  const dec2025 = L.yearGrid(s, fund.id, 2025);
+
+  assert.deepEqual(L.fromYearPlan(s, old, 2026).receipts.map((r) => r.month), ['2026-01', '2026-02', '2027-01']);
+  assert.equal(L.fromYearPlan(s, old, 2026).deletes, false);
+  assert.equal(L.fromYearPlan(s, fresh, 2026).deletes, true);
+  assert.equal(L.fromYearPlan(s, early, 2026).deletes, false, 'a receipt before the year keeps the person');
+
+  const removed = L.removeFromYear(s, [old.id, fresh.id, early.id, old.id], 2026);
+  assert.equal(removed.members.length, 3, 'each person once');
+  assert.equal(removed.receipts.length, 7);
+  // someone on the list since 2025 stops at December 2025 and keeps 2025's receipts
+  assert.equal(L.getMember(s, old.id)!.endMonth, '2025-12');
+  assert.deepEqual(s.receipts.filter((r) => r.memberId === old.id).map((r) => r.month), ['2025-11', '2025-12']);
+  // someone who joined in 2026 is gone, with their receipts
+  assert.equal(L.getMember(s, fresh.id), null);
+  assert.equal(s.receipts.filter((r) => r.memberId === fresh.id).length, 0);
+  // someone who joined in 2026 but paid for a 2025 month keeps that month
+  assert.deepEqual([L.getMember(s, early.id)!.startMonth, L.getMember(s, early.id)!.endMonth], ['2025-12', '2025-12']);
+  assert.deepEqual(s.receipts.filter((r) => r.memberId === early.id).map((r) => r.month), ['2025-12']);
+  // nobody else is touched, 2026 shows only them, and 2025 adds up as before
+  assert.deepEqual(L.getMember(s, other.id), before.members.find((m) => m.id === other.id));
+  assert.deepEqual(L.yearGrid(s, fund.id, 2026).rows.map((r) => r.member.name), ['不动']);
+  const after2025 = L.yearGrid(s, fund.id, 2025);
+  assert.deepEqual([after2025.received, after2025.balance], [dec2025.received, dec2025.balance]);
+
+  L.restoreFromYear(s, removed);
+  const sorted = (x: State) => ({ members: L.fundMembers(x, fund.id), receipts: [...x.receipts].sort((a, b) => a.id.localeCompare(b.id)) });
+  assert.deepEqual(sorted(s), sorted(before), '撤销 puts back the people, in their places, and every receipt');
+  assert.throws(() => L.removeFromYear(s, [old.id], NaN), /年份不对/);
+});
+
 test('validation rejects bad input', () => {
   const { s, fund, a } = setup();
   assert.throws(() => L.setReceipt(s, { memberId: a.id, month: '2026-01', amount: 0, date: '2026-01-01' }));

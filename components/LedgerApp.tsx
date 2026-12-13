@@ -594,6 +594,7 @@ function YearView({ fund, year }: { fund: Fund; year: number }) {
         <div className="actions no-print">
           <button className="btn btn-secondary btn-block" onClick={() => window.print()}>打印 / 存成 PDF</button>
           <button className="btn btn-ghost btn-block" onClick={() => shareOrDownload(`${fund.name}-${year}.csv`, L.yearCSV(state, fund.id, year), 'text/csv')}>导出 Excel 表格</button>
+          {g.rows.length ? <button className="btn btn-danger btn-block" data-action="from-year" onClick={() => openSheet('fromYear', { fundId: fund.id, year })}>{`从 ${year} 年起删除一些人`}</button> : null}
         </div>
       </main>
     </>
