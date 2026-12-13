@@ -25,7 +25,7 @@ export default function LedgerApp() {
   let view = null;
   if (r) {
     if (r.name === 'month') view = <MonthView fund={r.fund} month={r.month} />;
-    else if (r.name === 'year') view = <YearView fund={r.fund} year={r.year} />;
+    else if (r.name === 'year') view = <YearView key={`${r.fund.id}/${r.year}`} fund={r.fund} year={r.year} />; // a new year starts with nothing ticked
     else if (r.name === 'people') view = <PeopleView fund={r.fund} />;
     else if (r.name === 'offerings') view = <OfferingsView />;
     else if (r.name === 'settings') view = <SettingsView />;
@@ -491,6 +491,57 @@ function YearView({ fund, year }: { fund: Fund; year: number }) {
     el.scrollLeft = first && target ? target.offsetLeft - first.offsetLeft : 0;
   }, [fund.id, year, now, g.rows.length > 0]); // the last one: the table appears when the first person is added
 
+  // 选择要删除的人: the table becomes a list of the year's people to tick. The ticked ones are taken
+  // off from this year on (L.removeFromYear); earlier years stay as they were.
+  const [picking, setPicking] = useState(false);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) => setTicked((t) => { const n = new Set(t); if (!n.delete(id)) n.add(id); return n; });
+  const stopPicking = () => { setPicking(false); setTicked(new Set()); };
+  const removeTicked = async () => {
+    const ids = g.rows.filter((r) => ticked.has(r.member.id)).map((r) => r.member.id);
+    if (!ids.length) return;
+    const gone = ids.flatMap((id) => L.fromYearPlan(state, L.getMember(state, id)!, year).receipts);
+    const total = gone.reduce((t, r) => t + r.amount, 0);
+    const yes = await confirmBox({
+      title: `从 ${year} 年起删除 ${ids.length} 人？`,
+      message: <>{gone.length ? <>{`他们 ${year} 年起的 ${gone.length} 笔收款（${money(total)}）也会删除，`}<strong>{`结余会少 ${money(total)}`}</strong>{'。'}</> : null}{`${year - 1} 年和以前的记录不变。`}</>,
+      ok: '是，删除',
+      danger: true,
+    });
+    if (!yes) return;
+    const removed = mutate((s) => L.removeFromYear(s, ids, year));
+    stopPicking();
+    showToast(`已从 ${year} 年起删除 ${removed.members.length} 人`, { actionLabel: '撤销', action: () => mutate((s) => L.restoreFromYear(s, removed)) });
+  };
+
+  const pickList = (
+    <>
+      <p className="hint">{`点名字打勾。打勾的人从 ${year} 年起删除，${year - 1} 年和以前的记录不变。`}</p>
+      <ol className="roster pick-list">
+        {g.rows.map((r) => {
+          const on = ticked.has(r.member.id);
+          const paid = r.cells.filter((c) => c.receipt).length;
+          return (
+            <li key={r.member.id} className={`roster-item${on ? ' is-ticked' : ''}`}>
+              <button type="button" className="roster-main" role="checkbox" aria-checked={on} onClick={() => toggle(r.member.id)}>
+                <span className="num">{r.no}</span>
+                <span className="pinfo">
+                  <span className="pname">{r.member.name}</span>
+                  <span className="psub">{paid ? `${year}年收到 ${paid} 次，共 ${money(r.total)}` : `${year}年没有收款`}</span>
+                </span>
+                <span className="pick-box" aria-hidden="true">{on ? '✓' : ''}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="pick-bar">
+        <button type="button" className="btn btn-secondary" data-action="pick-cancel" onClick={stopPicking}>取消</button>
+        <button type="button" className="btn btn-danger-solid" data-action="pick-delete" disabled={!ticked.size} onClick={removeTicked}>{ticked.size ? `删除 ${ticked.size} 人` : '请先打勾'}</button>
+      </div>
+    </>
+  );
+
   const table = g.rows.length ? (
     <div className="grid-wrap" ref={wrap} tabIndex={0} aria-label={`${year}年 全年表，可以左右滑动`}>
       <table className="grid">
@@ -578,24 +629,29 @@ function YearView({ fund, year }: { fund: Fund; year: number }) {
       <FundHeader fund={fund} tab="year" month={`${year}-${now.slice(5)}`} />
       <main className="page page-wide">
         <div className="period-nav">
-          <button className="period-btn" onClick={goReplace(`#/f/${fund.id}/y/${year - 1}`)} aria-label="上一年"><Chevron dir="left" /></button>
+          {/* While ticking, the year stays put: the ticks are for this year. */}
+          {picking ? <span /> : <button className="period-btn" onClick={goReplace(`#/f/${fund.id}/y/${year - 1}`)} aria-label="上一年"><Chevron dir="left" /></button>}
           <h2 className="period-title">{`${year}年`}</h2>
-          <button className="period-btn" onClick={goReplace(`#/f/${fund.id}/y/${year + 1}`)} aria-label="下一年"><Chevron dir="right" /></button>
+          {picking ? <span /> : <button className="period-btn" onClick={goReplace(`#/f/${fund.id}/y/${year + 1}`)} aria-label="下一年"><Chevron dir="right" /></button>}
         </div>
-        <h2 className="print-title">{`${fund.name} · ${year}年`}</h2>
-        <p className="hint no-print">表格可以左右滑动。点格子可以记录或修改。</p>
-        {table}
-        <dl className="year-totals">
-          <div><dt>上年结余</dt><dd>{money(g.opening)}</dd></div>
-          <div><dt>全年收到</dt><dd>{money(g.totalReceived)}</dd></div>
-          <div><dt>全年交出</dt><dd>{money(g.totalPaidOut)}</dd></div>
-          <div className="summary-total"><dt>年底结余</dt><dd>{money(g.balance[11])}</dd></div>
-        </dl>
-        <div className="actions no-print">
-          <button className="btn btn-secondary btn-block" onClick={() => window.print()}>打印 / 存成 PDF</button>
-          <button className="btn btn-ghost btn-block" onClick={() => shareOrDownload(`${fund.name}-${year}.csv`, L.yearCSV(state, fund.id, year), 'text/csv')}>导出 Excel 表格</button>
-          {g.rows.length ? <button className="btn btn-danger btn-block" data-action="from-year" onClick={() => openSheet('fromYear', { fundId: fund.id, year })}>{`从 ${year} 年起删除一些人`}</button> : null}
-        </div>
+        {picking ? pickList : (
+          <>
+            <h2 className="print-title">{`${fund.name} · ${year}年`}</h2>
+            <p className="hint no-print">表格可以左右滑动。点格子可以记录或修改。</p>
+            {g.rows.length ? <button className="btn btn-ghost pick-start no-print" data-action="pick-start" onClick={() => setPicking(true)}>选择要删除的人</button> : null}
+            {table}
+            <dl className="year-totals">
+              <div><dt>上年结余</dt><dd>{money(g.opening)}</dd></div>
+              <div><dt>全年收到</dt><dd>{money(g.totalReceived)}</dd></div>
+              <div><dt>全年交出</dt><dd>{money(g.totalPaidOut)}</dd></div>
+              <div className="summary-total"><dt>年底结余</dt><dd>{money(g.balance[11])}</dd></div>
+            </dl>
+            <div className="actions no-print">
+              <button className="btn btn-secondary btn-block" onClick={() => window.print()}>打印 / 存成 PDF</button>
+              <button className="btn btn-ghost btn-block" onClick={() => shareOrDownload(`${fund.name}-${year}.csv`, L.yearCSV(state, fund.id, year), 'text/csv')}>导出 Excel 表格</button>
+            </div>
+          </>
+        )}
       </main>
     </>
   );

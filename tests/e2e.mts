@@ -1014,38 +1014,46 @@ function check(cond: unknown, msg: string) {
     await pg.click('text=打印 / 存成 PDF');
     check((await pg.evaluate(() => window.__printed)) === 1, '打印 asks the browser to print');
 
-    // 从 2026 年起删除: by the numbers beside the names, with what goes shown first; 撤销 puts it all back
+    // 选择要删除的人: tick names in this year's list; the ticked ones go from 2026 on; 撤销 puts it all back
     const gridNames = () => pg.locator('.grid .gname').allInnerTexts();
     const yearEnd = () => pg.locator('.year-totals .summary-total dd').innerText();
-    await pg.click('[data-action=from-year]');
-    await pg.waitForSelector('#sheet.open .sheet');
-    await save();
-    check(await refused('请填写从第几号开始'), 'removing people with no number is refused');
-    await pg.fill('.sheet [name=from]', '3');
-    await pg.fill('.sheet [name=to]', '2');
-    await save();
-    check(await refused('后面的号码不能比前面的小'), 'a run that ends before it starts is refused');
-    await pg.fill('.sheet [name=from]', '９');
-    await pg.fill('.sheet [name=to]', '');
-    await save();
-    check(await refused('2026年的全年表没有第 9 号'), 'a number not in the table is refused');
-    await pg.fill('.sheet [name=from]', '2');
-    await pg.fill('.sheet [name=to]', '3');
-    check((await txt('.sheet [data-role=preview]')).includes('会删除 2 人，和他们 2026 年起的 1 笔收款（RM 20）')
-      && (await pg.locator('.sheet .preview-list li').allInnerTexts()).map((t) => t.split(/\s/)[0]).join() === '2.,3.'
-      && (await txt('[data-role=from-year-submit]')) === '删除 2 人' && !(await txt('.sheet .form-error')), 'the sheet lists who goes, and the RM 20 that goes with them; the last refusal is gone');
-    await pg.screenshot({ path: path.join(shotDir, '51-from-year-sheet.png'), animations: 'disabled' });
+    const pickRow = (name: string) => pg.locator('.pick-list .roster-main', { hasText: name });
+    await pg.click('[data-action=pick-start]');
+    await pg.waitForSelector('.pick-list');
+    check(!(await pg.locator('.grid').count()) && !(await pg.locator('.period-btn').count()) && (await pg.locator('.pick-list .roster-main').allInnerTexts()).length === 3,
+      '选择要删除的人 swaps the table for a list of the year\'s 3 people, and the year cannot change meanwhile');
+    check(await pg.locator('[data-action=pick-delete]').isDisabled() && (await txt('[data-action=pick-delete]')) === '请先打勾', 'with nothing ticked, the delete button waits');
+    await pickRow('阿福').click();
+    await pickRow('阿花').click();
+    await pickRow('阿明').click();
+    await pickRow('阿福').click();
+    check((await pickRow('阿花').getAttribute('aria-checked')) === 'true' && (await pickRow('阿福').getAttribute('aria-checked')) === 'false'
+      && (await txt('[data-action=pick-delete]')) === '删除 2 人', 'a tap ticks a name and a second tap unticks it; the button counts the ticks');
+    check((await pickRow('阿花').innerText()).includes('2026年收到 1 次，共 RM 20') && (await pickRow('阿明').innerText()).includes('2026年没有收款'), 'each name says what it has in 2026');
+    await pg.screenshot({ path: path.join(shotDir, '51-pick-to-delete.png'), animations: 'disabled' });
     const fontWas = await pg.evaluate(() => document.documentElement.dataset.font!);
     await pg.evaluate(() => { document.documentElement.dataset.font = 'xlarge'; });
-    check(await pg.evaluate(() => document.querySelector('.sheet')!.scrollWidth <= document.querySelector('.sheet')!.clientWidth), 'at 特大 the two number boxes still fit across the sheet');
-    await pg.screenshot({ path: path.join(shotDir, '51-from-year-sheet-xlarge.png'), animations: 'disabled' });
+    check(await pg.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'at 特大 the list and its bar still fit across the screen');
+    await pg.screenshot({ path: path.join(shotDir, '51-pick-to-delete-xlarge.png'), animations: 'disabled' });
     await pg.evaluate((f) => { document.documentElement.dataset.font = f; }, fontWas);
-    await save();
+    await pg.click('[data-action=pick-delete]');
     await pg.waitForSelector('#confirm.open .confirm');
-    check((await txt('#confirm-title')) === '从 2026 年起删除 2 人？' && (await txt('#confirm-msg')).includes('结余会少 RM 20') && (await txt('#confirm-msg')).includes('2025 年和以前的记录不变'), 'it asks first, with the money and that earlier years stay');
+    check((await txt('#confirm-title')) === '从 2026 年起删除 2 人？' && (await txt('#confirm-msg')).includes('结余会少 RM 20') && (await txt('#confirm-msg')).includes('2025 年和以前的记录不变'),
+      'it asks first, with the money and that earlier years stay');
+    await pg.click('.confirm [data-action=confirm-no]');
+    check((await pickRow('阿花').getAttribute('aria-checked')) === 'true', 'saying no keeps the ticks');
+    await pg.click('[data-action=pick-cancel]');
+    await pg.waitForSelector('.grid');
+    check((await gridNames()).join() === '阿福,阿花,阿明', '取消 goes back to the table, with nobody removed');
+    await pg.click('[data-action=pick-start]');
+    check(!(await pg.locator('.pick-list [aria-checked=true]').count()), 'and starts again with nothing ticked');
+    await pickRow('阿花').click();
+    await pickRow('阿明').click();
+    await pg.click('[data-action=pick-delete]');
     await pg.click('.confirm [data-action=confirm-yes]');
-    await closed();
-    check((await gridNames()).join() === '阿福' && (await yearEnd()).includes('105'), '阿花 and 阿明 are gone from 2026, and the year ends RM 20 lower');
+    await pg.waitForSelector('.grid');
+    check((await gridNames()).join() === '阿福' && (await yearEnd()).includes('105') && (await txt('#toast')).includes('已从 2026 年起删除 2 人'),
+      '阿花 and 阿明 are gone from 2026, and the year ends RM 20 lower');
     await pg.click('.toast-btn');
     check((await gridNames()).join() === '阿福,阿花,阿明' && (await yearEnd()).includes('125') && (await pg.locator('[aria-label="阿花 2026年12月 已收 20"]').count()) === 1, '撤销 brings them back in their places, with 阿花\'s RM 20');
     await pg.click('.period-btn[aria-label=上一年]');
