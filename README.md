@@ -15,9 +15,11 @@ The interface is Simplified Chinese with large text, and amounts are in RM (you 
 
 ## Current status
 
-Last checked on 24 Nov 2026.
+Last checked on 13 Dec 2026.
 
-https://mum.franklee.asia/ runs version 2.6.0, deployed from the `dev` branch on 24 Nov 2026. 2.0.0 was the 1.5.0 app rebuilt with Next.js and React, plus a desktop layout and without the demo. **The 2.x versions were checked in desktop Chrome at a phone's size, not yet on a real phone.**
+https://mum.franklee.asia/ runs version 2.7.0, deployed from the `dev` branch on 13 Dec 2026. 2.0.0 was the 1.5.0 app rebuilt with Next.js and React, plus a desktop layout and without the demo. **The 2.x versions were checked in desktop Chrome at a phone's size, not yet on a real phone.**
+
+2.7.0 went live on 13 Dec 2026. Under 全年表, a red button 「从 <year> 年起删除一些人」 (the year shown) takes a run of people off by the numbers beside their names, for example 39 到 50. The sheet lists who goes and the receipts and money that go with them, asks once, and 撤销 puts it all back. Their receipts from that January on are deleted and earlier years are not touched: someone with records before that year stays on 名单, stopped at the December before, and someone with none is deleted. It was made to take No.39–50 off 福生; done from 2027 it keeps all of 2026. It was checked in desktop Edge at a phone's size, at normal and 特大 text, not yet on a real phone.
 
 2.6.0 went live on 24 Nov 2026. In 名单, a person is moved by dragging: each row has a six-dot handle on the right, and pressing it and dragging up or down moves that person, with the page scrolling when the row is held near the top or bottom. The ↑ ↓ buttons are gone; on a keyboard, ↑ ↓ on a handle move the person one place. A line above the list says how. It was checked with a mouse and with touch events in desktop Chrome and Edge, not yet with a finger on a real phone.
 
@@ -29,11 +31,11 @@ https://mum.franklee.asia/ runs version 2.6.0, deployed from the `dev` branch on
 
 | Copy | Version | Backup |
 |---|---|---|
-| https://mum.franklee.asia/ | 2.6.0 | Automatic, to the family's backup server |
-| Branch `dev` | 2.6.0 | Automatic |
+| https://mum.franklee.asia/ | 2.7.0 | Automatic, to the family's backup server |
+| Branch `dev` | 2.7.0 | Automatic |
 | Branch `main` | 2.0.1 | Automatic |
 
-To go back to 1.5.0: `npx wrangler@4.158.0 rollback cff2a828-edf0-41cd-81eb-416fa8cb617a`. The tag `pi-server-as-installed` keeps 1.6.0 with the backup server's files exactly as they were installed on the Pi.
+To go back to 2.6.0: `npx wrangler@4.158.0 rollback 68746146-0170-4096-bb98-60116b5de372`. To go back to 1.5.0: `npx wrangler@4.158.0 rollback cff2a828-edf0-41cd-81eb-416fa8cb617a`. The tag `pi-server-as-installed` keeps 1.6.0 with the backup server's files exactly as they were installed on the Pi.
 
 What 2.0.0 changes:
 
