@@ -379,7 +379,7 @@ function PersonRow({ m, month, no }: { m: Member; month: string; no?: number }) 
 function MonthView({ fund, month }: { fund: Fund; month: string }) {
   const state = S.state;
   const s = L.monthSummary(state, fund.id, month);
-  const numbers = new Map(s.members.map((m, i) => [m.id, i + 1])); // 1, 2, 3… among this month's people: no gap where someone stopped
+  const numbers = L.yearNumbers(state, fund.id, +month.slice(0, 4)); // the same number all year, as in 全年表
   const total = s.members.length;
   const pct = total ? Math.round((s.receivedCount / total) * 100) : 0;
   const isNow = month === L.currentMonth();
@@ -624,7 +624,7 @@ const DRAG_EDGE = 72; // px from the bottom of the screen, or from under the fun
 function PeopleView({ fund }: { fund: Fund }) {
   const list = L.fundMembers(S.state, fund.id);
   const now = L.currentMonth();
-  const numbers = L.rosterNumbers(S.state, fund.id, now); // the same numbers as this month's page; someone who stopped has none
+  const numbers = L.yearNumbers(S.state, fund.id, +now.slice(0, 4)); // this year's numbers; someone who stopped before this year has none
   const drag = useRef<RosterDrag | null>(null);
 
   // Move the dragged row under the finger, and slide the rows it has passed out of its way.

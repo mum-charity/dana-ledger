@@ -221,14 +221,23 @@ function receiptOf(s: State, memberId: string, month: string): Receipt | null {
 function memberHasReceipts(s: State, memberId: string): boolean {
   return s.receipts.some((r) => r.memberId === memberId);
 }
+/** The people in a year's table: anyone giving in some month of it, plus anyone who paid for one. */
+function yearMembers(s: State, fundId: string, year: number): Member[] {
+  const first = `${year}-01`;
+  const last = `${year}-12`;
+  return fundMembers(s, fundId).filter(
+    (m) =>
+      (m.startMonth <= last && (!m.endMonth || m.endMonth >= first)) ||
+      s.receipts.some((r) => r.memberId === m.id && r.month >= first && r.month <= last)
+  );
+}
 /**
- * The numbers beside the names in 名单: everyone still giving in `month`, in list order from 1, so
- * they match that month's page. Someone who has stopped by then keeps their place but has no number.
+ * The number beside each name, on every page of that year: the person's place among the year's
+ * people, from 1. A number stays the same all year, even after someone above stops; the numbers
+ * close up on 1 January. Someone who is not in that year's table has no number.
  */
-function rosterNumbers(s: State, fundId: string, month: string): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const m of fundMembers(s, fundId)) if (!m.endMonth || m.endMonth >= month) out.set(m.id, out.size + 1);
-  return out;
+function yearNumbers(s: State, fundId: string, year: number): Map<string, number> {
+  return new Map(yearMembers(s, fundId, year).map((m, i) => [m.id, i + 1]));
 }
 /** Members shown on a month page: everyone active that month, plus anyone who paid for it. */
 function membersForMonth(s: State, fundId: string, month: string): Member[] {
@@ -296,14 +305,8 @@ function monthSummary(s: State, fundId: string, month: string) {
 function yearGrid(s: State, fundId: string, year: number) {
   const months = monthsOfYear(year);
   const first = months[0];
-  const last = months[11];
-  const members = fundMembers(s, fundId).filter(
-    (m) =>
-      (m.startMonth <= last && (!m.endMonth || m.endMonth >= first)) ||
-      s.receipts.some((r) => r.memberId === m.id && r.month >= first && r.month <= last)
-  );
-  // Numbered 1, 2, 3… among that year's people, so someone who stopped leaves no gap.
-  const rows = members.map((m, i) => {
+  // Numbered 1, 2, 3… among that year's people, as yearNumbers: someone who stopped last year leaves no gap.
+  const rows = yearMembers(s, fundId, year).map((m, i) => {
     const cells = months.map((month) => ({ month, receipt: receiptOf(s, m.id, month), active: activeIn(m, month) }));
     return { member: m, no: i + 1, cells, total: cells.reduce((t, c) => t + (c.receipt ? c.receipt.amount : 0), 0) };
   });
@@ -752,7 +755,7 @@ const L = {
   // money
   parseAmount, fmtNum, fmtPlain, fmtMoney,
   // state + lookups
-  emptyState, getFund, getMember, getPayout, fundMembers, rosterNumbers, activeIn, receiptOf, memberHasReceipts,
+  emptyState, getFund, getMember, getPayout, fundMembers, yearNumbers, activeIn, receiptOf, memberHasReceipts,
   membersForMonth, payoutsFor, balanceThrough, cashOnHand, prepaidAfter, monthSummary, yearGrid,
   // mutations
   addFund, updateFund, deleteFund, setMonthNote,

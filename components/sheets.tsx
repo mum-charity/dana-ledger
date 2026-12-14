@@ -386,7 +386,7 @@ function BulkSheet({ fundId }: { fundId: string }) {
  */
 function RemoveSheet({ fundId, ids, onDone }: { fundId: string; ids: string[]; onDone: () => void }) {
   const people = useOpened(() => {
-    const numbers = L.rosterNumbers(S.state, fundId, L.currentMonth()); // as 名单 shows them
+    const numbers = L.yearNumbers(S.state, fundId, thisYear()); // as 名单 shows them
     return L.fundMembers(S.state, fundId).filter((m) => ids.includes(m.id)).map((m) => ({ m, no: numbers.get(m.id) }));
   });
   const now = thisYear();

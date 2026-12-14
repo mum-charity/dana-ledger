@@ -908,7 +908,7 @@ function check(cond: unknown, msg: string) {
     await closed();
     const ding = pg.locator('.roster-item', { hasText: '阿丁' });
     check((await ding.locator('.tag').innerText()) === '已停止' && (await ding.innerText()).includes('到2026年3月'), 'someone who stopped in March is marked 已停止');
-    check((await pg.locator('.roster-item .num').allInnerTexts()).join() === '1,2,3,', 'and keeps his place in 名单 without a number, so the numbers match the month page');
+    check((await pg.locator('.roster-item .num').allInnerTexts()).join() === '1,2,3,4', 'and keeps his place and his number in 名单 until the year ends');
     await pg.click('.tab:has-text("每月")');
     await pg.waitForSelector('.people');
     check((await pg.locator('.person').count()) === 3 && !(await person('阿丁').count()), 'and is not on November\'s list');
