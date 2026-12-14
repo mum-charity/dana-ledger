@@ -259,6 +259,7 @@ b, strong { font-weight: 700; }
 }
 .chevron { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .period-btn:active { background: var(--surface-2); }
+.period-btn:disabled { opacity: .35; } /* 名单 while ticking: the year stays put */
 
 .summary { gap: 10px; }
 .summary-main { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "label count" "big big"; row-gap: 2px; }

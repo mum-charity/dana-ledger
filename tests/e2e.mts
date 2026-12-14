@@ -1071,10 +1071,17 @@ function check(cond: unknown, msg: string) {
     await pg.waitForSelector('.period-title:has-text("2027年")');
     const numbered = () => pg.$$eval('.grid tbody tr', (rows) => rows.map((tr) => `${tr.querySelector('.gnum')!.textContent} ${tr.querySelector('.gname')!.textContent}`).join());
     check((await numbered()) === '1 阿福,2 阿明', '2027 counts 阿福 1 and 阿明 2: no gap where 阿花 stopped');
-    await pg.click('.toast-btn');
-    check((await numbered()) === '1 阿福,2 阿花,3 阿明', '撤销 puts her back as she was');
+    // 名单 keeps the year it came from, and lists only that year's people
+    const rosterNos = () => pg.locator('.roster-item .num').allInnerTexts();
     await pg.click('.tab:has-text("名单")');
     await pg.waitForSelector('.roster');
+    check(pg.url().endsWith('/p/2027') && (await txt('.period-title')) === '2027年' && (await rosterNames()).join() === '阿福,阿明' && (await rosterNos()).join() === '1,2'
+      && (await txt('.section-label')) === '2027年 共 2 人', '名单 from 2027\'s table shows 2027: 阿福 1 and 阿明 2, without 阿花');
+    await pg.click('.toast-btn');
+    check((await rosterNames()).join() === '阿福,阿花,阿明' && (await rosterNos()).join() === '1,2,3', '撤销 puts her back as she was');
+    await pg.click('.period-btn[aria-label=上一年]');
+    await pg.waitForSelector('.period-title:has-text("2026年")');
+    check(pg.url().endsWith('/p/2026') && (await rosterNames()).join() === '阿福,阿花,阿明', '‹ in 名单 goes to 2026');
     // 阿花 and 阿明 from 2026: both joined this year, so both go, with 阿花's RM 20
     await pg.click('[data-action=pick-start]');
     await pickRow('阿花').click();

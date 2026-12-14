@@ -198,6 +198,24 @@ test('a number is the place in that year\'s list: the same all year, closing up 
   assert.deepEqual([a.id, d.id].map((id) => L.yearNumbers(s, fund.id, 2027).get(id)), [1, 2]);
 });
 
+test('in one year\'s 名单 a person moves past the people of other years', () => {
+  const s = L.emptyState();
+  const fund = L.addFund(s, { name: '放生', opening: 0 });
+  const [a, b, c, d] = ['阿一', '阿二', '阿三', '阿四'].map((name) => L.addMember(s, { fundId: fund.id, name, pledge: 200, startMonth: '2026-01' }));
+  L.removeFromYear(s, [b.id], 2027); // 阿二 is not in 2027's list
+  const shown = (year: number) => L.yearMembers(s, fund.id, year).map((m) => m.name).join();
+  const whole = () => L.fundMembers(s, fund.id).map((m) => m.name).join();
+  assert.equal(shown(2027), '阿一,阿三,阿四');
+  assert.ok(L.moveMemberToPlaceOf(s, a.id, c.id), 'down: 阿一 goes just after 阿三');
+  assert.equal(shown(2027), '阿三,阿一,阿四');
+  assert.equal(whole(), '阿二,阿三,阿一,阿四', '阿二, not shown in 2027, stays where he was');
+  assert.ok(L.moveMemberToPlaceOf(s, d.id, c.id), 'up: 阿四 goes just before 阿三');
+  assert.equal(shown(2027), '阿四,阿三,阿一');
+  assert.equal(whole(), '阿二,阿四,阿三,阿一');
+  assert.equal(L.moveMemberToPlaceOf(s, d.id, d.id), false);
+  assert.equal(shown(2026), '阿二,阿四,阿三,阿一', '2026 still lists all four');
+});
+
 test('validation rejects bad input', () => {
   const { s, fund, a } = setup();
   assert.throws(() => L.setReceipt(s, { memberId: a.id, month: '2026-01', amount: 0, date: '2026-01-01' }));

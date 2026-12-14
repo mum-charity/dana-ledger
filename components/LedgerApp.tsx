@@ -26,7 +26,7 @@ export default function LedgerApp() {
   if (r) {
     if (r.name === 'month') view = <MonthView fund={r.fund} month={r.month} />;
     else if (r.name === 'year') view = <YearView fund={r.fund} year={r.year} />;
-    else if (r.name === 'people') view = <PeopleView fund={r.fund} />;
+    else if (r.name === 'people') view = <PeopleView key={`${r.fund.id}/${r.year}`} fund={r.fund} year={r.year} />; // a new year or fund drops any ticks
     else if (r.name === 'offerings') view = <OfferingsView />;
     else if (r.name === 'settings') view = <SettingsView />;
     else if (r.name === 'restore') view = <RestoreView />;
@@ -136,7 +136,7 @@ function FundHeader({ fund, tab, month }: { fund: Fund; tab: 'month' | 'year' | 
   const tabs = [
     ['month', '每月', `#/f/${fund.id}/m/${m}`],
     ['year', '全年表', `#/f/${fund.id}/y/${m.slice(0, 4)}`],
-    ['people', '名单', `#/f/${fund.id}/p`],
+    ['people', '名单', `#/f/${fund.id}/p/${m.slice(0, 4)}`],
   ];
   return (
     <div className="fund-head">
@@ -621,10 +621,11 @@ type RosterDrag = {
 };
 const DRAG_EDGE = 72; // px from the bottom of the screen, or from under the fund's top bar, where a drag starts scrolling the page
 
-function PeopleView({ fund }: { fund: Fund }) {
-  const list = L.fundMembers(S.state, fund.id);
+function PeopleView({ fund, year }: { fund: Fund; year: number }) {
+  const all = L.fundMembers(S.state, fund.id);
+  const list = L.yearMembers(S.state, fund.id, year); // that year's people, the rows of its 全年表
   const now = L.currentMonth();
-  const numbers = L.yearNumbers(S.state, fund.id, +now.slice(0, 4)); // this year's numbers; someone who stopped before this year has none
+  const numbers = L.yearNumbers(S.state, fund.id, year);
   const drag = useRef<RosterDrag | null>(null);
 
   // Move the dragged row under the finger, and slide the rows it has passed out of its way.
@@ -672,8 +673,9 @@ function PeopleView({ fund }: { fund: Fund }) {
     delete d.list.dataset.sorting;
     if (d.handle.hasPointerCapture(d.pointerId)) d.handle.releasePointerCapture(d.pointerId);
     // If the list changed under the drag (a sync from another phone), the measured places are stale: drop nothing.
-    if (commit && d.to !== d.from && L.fundMembers(S.state, fund.id).map((m) => m.id).join() === d.ids) {
-      mutate((s) => L.moveMemberTo(s, d.id, d.to));
+    if (commit && d.to !== d.from && L.yearMembers(S.state, fund.id, year).map((m) => m.id).join() === d.ids) {
+      const other = d.ids.split(',')[d.to]; // the person whose place it takes on screen; people of other years may lie between
+      mutate((s) => L.moveMemberToPlaceOf(s, d.id, other));
     }
   };
   useEffect(() => () => endDrag(false), []); // leaving the screen mid-drag drops nothing
@@ -723,7 +725,8 @@ function PeopleView({ fund }: { fund: Fund }) {
     if (drag.current || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
     e.preventDefault();
     const handle = e.currentTarget;
-    mutate((s) => L.moveMember(s, id, e.key === 'ArrowUp' ? -1 : 1));
+    const other = list[list.findIndex((m) => m.id === id) + (e.key === 'ArrowUp' ? -1 : 1)]; // the one beside it on screen
+    if (other) mutate((s) => L.moveMemberToPlaceOf(s, id, other.id));
     requestAnimationFrame(() => handle.focus()); // the row is moved in the page, which can drop the focus
   };
 
@@ -736,8 +739,13 @@ function PeopleView({ fund }: { fund: Fund }) {
 
   return (
     <>
-      <FundHeader fund={fund} tab="people" />
+      <FundHeader fund={fund} tab="people" month={`${year}-${now.slice(5)}`} />
       <main className="page">
+        <div className="period-nav">
+          <button className="period-btn" disabled={picking} onClick={goReplace(`#/f/${fund.id}/p/${year - 1}`)} aria-label="上一年"><Chevron dir="left" /></button>
+          <h2 className="period-title">{`${year}年`}</h2>
+          <button className="period-btn" disabled={picking} onClick={goReplace(`#/f/${fund.id}/p/${year + 1}`)} aria-label="下一年"><Chevron dir="right" /></button>
+        </div>
         {picking ? null : (
           <>
             <div className="btn-row">
@@ -749,7 +757,7 @@ function PeopleView({ fund }: { fund: Fund }) {
         )}
         {list.length ? (
           <>
-            <p className="section-label">{`共 ${list.length} 人`}</p>
+            <p className="section-label">{`${year}年 共 ${list.length} 人`}</p>
             {picking
               ? <p className="hint">点名字打勾，再按下面的「删除」。</p>
               : list.length > 1 ? <p className="hint">要换顺序，按住右边的六个点，上下拖动。</p> : null}
@@ -808,12 +816,14 @@ function PeopleView({ fund }: { fund: Fund }) {
             {picking ? (
               <div className="pick-bar">
                 <button type="button" className="btn btn-secondary" data-action="pick-cancel" onClick={stopPicking}>取消</button>
-                <button type="button" className="btn btn-danger-solid" data-action="pick-delete" disabled={!tickedIds.length} onClick={() => openSheet('remove', { fundId: fund.id, ids: tickedIds, onDone: stopPicking })}>
+                <button type="button" className="btn btn-danger-solid" data-action="pick-delete" disabled={!tickedIds.length} onClick={() => openSheet('remove', { fundId: fund.id, ids: tickedIds, listYear: year, onDone: stopPicking })}>
                   {tickedIds.length ? `删除 ${tickedIds.length} 人` : '请先打勾'}
                 </button>
               </div>
             ) : null}
           </>
+        ) : all.length ? (
+          <div className="card empty"><p>{`${year}年没有名单。`}</p></div>
         ) : (
           <div className="card empty"><p>还没有名单。可以一个一个添加，或者一次贴上多人。</p></div>
         )}

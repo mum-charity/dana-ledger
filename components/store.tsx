@@ -48,7 +48,7 @@ export interface BackupStatus {
 export type Route =
   | { name: 'month'; fund: Fund; month: string }
   | { name: 'year'; fund: Fund; year: number }
-  | { name: 'people'; fund: Fund }
+  | { name: 'people'; fund: Fund; year: number }
   | { name: 'home' | 'offerings' | 'settings' | 'restore'; fund?: undefined }
   | { name: 'public'; fund?: undefined; landing?: boolean };
 
@@ -520,7 +520,7 @@ export const thisYear = () => +L.currentMonth().slice(0, 4);
 // #/                    home
 // #/f/<id>/m/<YYYY-MM>  month page of a fund
 // #/f/<id>/y/<YYYY>     year table
-// #/f/<id>/p            people list
+// #/f/<id>/p/<YYYY>     people list for that year (#/f/<id>/p: this year)
 // #/settings
 // #/restore             for the family: load a backup file (five taps on the version line in 设置)
 // #/setup/<code>        the family's setup link: an empty phone loads mum's book (see takeSetupLink)
@@ -533,7 +533,7 @@ export function route(): Route {
     const fund = L.getFund(S.state, parts[1]);
     if (!fund) return { name: 'home' };
     if (parts[2] === 'y') return { name: 'year', fund, year: /^\d{4}$/.test(parts[3]) ? +parts[3] : thisYear() };
-    if (parts[2] === 'p') return { name: 'people', fund };
+    if (parts[2] === 'p') return { name: 'people', fund, year: /^\d{4}$/.test(parts[3]) ? +parts[3] : thisYear() };
     return { name: 'month', fund, month: L.isMonth(parts[3]) ? parts[3] : L.currentMonth() };
   }
   if (parts[0] === 'offerings') return { name: 'offerings' };
