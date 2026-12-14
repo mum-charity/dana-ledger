@@ -430,6 +430,17 @@ function moveMemberTo(s: State, id: string, to: number): boolean {
   list.forEach((x, k) => (x.order = k + 1));
   return true;
 }
+/**
+ * Put a member where `otherId` is in the fund's list: just after it when moving down, just before
+ * it when moving up. 名单 shows one year's people, so the one beside a person on screen may not be
+ * the next in the whole list. Returns true if it moved.
+ */
+function moveMemberToPlaceOf(s: State, id: string, otherId: string): boolean {
+  const m = getMember(s, id);
+  if (!m) return false;
+  const to = fundMembers(s, m.fundId).findIndex((x) => x.id === otherId);
+  return to >= 0 && moveMemberTo(s, id, to);
+}
 
 /** What removeFromYear took away, so 撤销 can put it back: the people as they were, and the receipts. */
 export interface YearRemoval {
@@ -755,11 +766,11 @@ const L = {
   // money
   parseAmount, fmtNum, fmtPlain, fmtMoney,
   // state + lookups
-  emptyState, getFund, getMember, getPayout, fundMembers, yearNumbers, activeIn, receiptOf, memberHasReceipts,
+  emptyState, getFund, getMember, getPayout, fundMembers, yearMembers, yearNumbers, activeIn, receiptOf, memberHasReceipts,
   membersForMonth, payoutsFor, balanceThrough, cashOnHand, prepaidAfter, monthSummary, yearGrid,
   // mutations
   addFund, updateFund, deleteFund, setMonthNote,
-  addMember, updateMember, deleteMember, moveMember, moveMemberTo, parseBulkMembers, addMembersBulk,
+  addMember, updateMember, deleteMember, moveMember, moveMemberTo, moveMemberToPlaceOf, parseBulkMembers, addMembersBulk,
   fromYearPlan, removeFromYear, restoreFromYear,
   setReceipt, removeReceipt, restoreReceipt, nextUnpaidMonths, prepay,
   addPayout, updatePayout, removePayout, restorePayout,

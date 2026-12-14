@@ -384,9 +384,9 @@ function BulkSheet({ fundId }: { fundId: string }) {
  * nothing she has recorded is lost unless she picks an earlier one. L.removeFromYear does the rest:
  * their receipts from that January on go, and earlier years stay as they were.
  */
-function RemoveSheet({ fundId, ids, onDone }: { fundId: string; ids: string[]; onDone: () => void }) {
+function RemoveSheet({ fundId, ids, listYear, onDone }: { fundId: string; ids: string[]; listYear?: number; onDone: () => void }) {
   const people = useOpened(() => {
-    const numbers = L.yearNumbers(S.state, fundId, thisYear()); // as 名单 shows them
+    const numbers = L.yearNumbers(S.state, fundId, listYear ?? thisYear()); // as 名单 shows them, for the year it shows
     return L.fundMembers(S.state, fundId).filter((m) => ids.includes(m.id)).map((m) => ({ m, no: numbers.get(m.id) }));
   });
   const now = thisYear();
