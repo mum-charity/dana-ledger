@@ -379,7 +379,7 @@ function PersonRow({ m, month, no }: { m: Member; month: string; no?: number }) 
 function MonthView({ fund, month }: { fund: Fund; month: string }) {
   const state = S.state;
   const s = L.monthSummary(state, fund.id, month);
-  const numbers = new Map(L.fundMembers(state, fund.id).map((m, i) => [m.id, i + 1]));
+  const numbers = new Map(s.members.map((m, i) => [m.id, i + 1])); // 1, 2, 3… among this month's people: no gap where someone stopped
   const total = s.members.length;
   const pct = total ? Math.round((s.receivedCount / total) * 100) : 0;
   const isNow = month === L.currentMonth();
@@ -624,6 +624,7 @@ const DRAG_EDGE = 72; // px from the bottom of the screen, or from under the fun
 function PeopleView({ fund }: { fund: Fund }) {
   const list = L.fundMembers(S.state, fund.id);
   const now = L.currentMonth();
+  const numbers = L.rosterNumbers(S.state, fund.id, now); // the same numbers as this month's page; someone who stopped has none
   const drag = useRef<RosterDrag | null>(null);
 
   // Move the dragged row under the finger, and slide the rows it has passed out of its way.
@@ -753,13 +754,13 @@ function PeopleView({ fund }: { fund: Fund }) {
               ? <p className="hint">点名字打勾，再按下面的「删除」。</p>
               : list.length > 1 ? <p className="hint">要换顺序，按住右边的六个点，上下拖动。</p> : null}
             <ol className={picking ? 'roster pick-list' : 'roster'}>
-              {list.map((m, i) => {
+              {list.map((m) => {
                 const ended = m.endMonth && m.endMonth < now;
                 const range = `${L.monthLabel(m.startMonth)}起${m.endMonth ? ` · 到${L.monthLabel(m.endMonth)}` : ''}`;
                 const on = picking && ticked.has(m.id);
                 const info = (
                   <>
-                    <span className="num">{i + 1}</span>
+                    <span className="num">{numbers.get(m.id) ?? ''}</span>
                     <span className="pinfo">
                       <span className="pname">{m.name}{ended ? <> <span className="tag">已停止</span></> : null}</span>
                       <span className="psub">{`${m.pledge ? `每月 ${money(m.pledge)}` : '金额不固定'} · ${range}`}</span>

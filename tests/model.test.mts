@@ -181,6 +181,20 @@ test('removeFromYear takes people off from a year on, and leaves the years befor
   assert.throws(() => L.removeFromYear(s, [old.id], NaN), /年份不对/);
 });
 
+test('numbers count 1, 2, 3… among the people on each page, with no gap where someone stopped', () => {
+  const s = L.emptyState();
+  const fund = L.addFund(s, { name: '放生', opening: 0 });
+  const [a, b, c, d] = ['阿一', '阿二', '阿三', '阿四'].map((name) => L.addMember(s, { fundId: fund.id, name, pledge: 200, startMonth: '2026-01' }));
+  L.removeFromYear(s, [b.id, c.id], 2027); // 阿二 and 阿三 stop at December 2026
+  const rows = (year: number) => L.yearGrid(s, fund.id, year).rows.map((r) => `${r.no} ${r.member.name}`).join();
+  assert.equal(rows(2026), '1 阿一,2 阿二,3 阿三,4 阿四');
+  assert.equal(rows(2027), '1 阿一,2 阿四', '阿四 is 2 in 2027, not 4');
+  const numbers = (month: string) => L.fundMembers(s, fund.id).map((m) => `${L.rosterNumbers(s, fund.id, month).get(m.id) ?? '-'} ${m.name}`).join();
+  assert.equal(numbers('2026-12'), '1 阿一,2 阿二,3 阿三,4 阿四', 'in December they are still giving');
+  assert.equal(numbers('2027-01'), '1 阿一,- 阿二,- 阿三,2 阿四', 'from January 名单 keeps them in place, without a number');
+  assert.deepEqual([a.id, d.id].map((id) => L.rosterNumbers(s, fund.id, '2027-01').get(id)), [1, 2]);
+});
+
 test('validation rejects bad input', () => {
   const { s, fund, a } = setup();
   assert.throws(() => L.setReceipt(s, { memberId: a.id, month: '2026-01', amount: 0, date: '2026-01-01' }));

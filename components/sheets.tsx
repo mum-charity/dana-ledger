@@ -385,7 +385,10 @@ function BulkSheet({ fundId }: { fundId: string }) {
  * their receipts from that January on go, and earlier years stay as they were.
  */
 function RemoveSheet({ fundId, ids, onDone }: { fundId: string; ids: string[]; onDone: () => void }) {
-  const people = useOpened(() => L.fundMembers(S.state, fundId).map((m, i) => ({ m, no: i + 1 })).filter((p) => ids.includes(p.m.id)));
+  const people = useOpened(() => {
+    const numbers = L.rosterNumbers(S.state, fundId, L.currentMonth()); // as 名单 shows them
+    return L.fundMembers(S.state, fundId).filter((m) => ids.includes(m.id)).map((m) => ({ m, no: numbers.get(m.id) }));
+  });
   const now = thisYear();
   const earliest = Math.min(now, ...people.map((p) => +p.m.startMonth.slice(0, 4)), ...S.state.receipts.filter((r) => ids.includes(r.memberId)).map((r) => +r.month.slice(0, 4)));
   const years: number[] = [];
@@ -422,7 +425,7 @@ function RemoveSheet({ fundId, ids, onDone }: { fundId: string; ids: string[]; o
         <ol className="preview-list">
           {plans.map((p) => (
             <li key={p.m.id}>
-              <span>{`${p.no}. ${p.m.name}`}</span>
+              <span>{p.no ? `${p.no}. ${p.m.name}` : p.m.name}</span>
               <span className="muted">{p.receipts.length ? `${p.receipts.length} 笔 ${money(p.receipts.reduce((t, r) => t + r.amount, 0))}` : '没有收款'}{p.deletes ? '' : ` · 留到 ${year - 1} 年`}</span>
             </li>
           ))}

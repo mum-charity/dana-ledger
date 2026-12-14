@@ -908,6 +908,7 @@ function check(cond: unknown, msg: string) {
     await closed();
     const ding = pg.locator('.roster-item', { hasText: '阿丁' });
     check((await ding.locator('.tag').innerText()) === '已停止' && (await ding.innerText()).includes('到2026年3月'), 'someone who stopped in March is marked 已停止');
+    check((await pg.locator('.roster-item .num').allInnerTexts()).join() === '1,2,3,', 'and keeps his place in 名单 without a number, so the numbers match the month page');
     await pg.click('.tab:has-text("每月")');
     await pg.waitForSelector('.people');
     check((await pg.locator('.person').count()) === 3 && !(await person('阿丁').count()), 'and is not on November\'s list');
@@ -1055,17 +1056,25 @@ function check(cond: unknown, msg: string) {
     check((await pickRow('阿花').getAttribute('aria-checked')) === 'true', 'closing the sheet keeps the ticks');
     await pg.click('[data-action=pick-cancel]');
     check((await rosterNames()).join() === '阿福,阿花,阿明' && (await pg.locator('.drag-handle').count()) === 3, '取消 goes back to the list, with nobody removed');
-    // 阿明 from 2027, as the sheet starts: nothing recorded goes, so it does not ask again, and he stops at December
+    // 阿花 from 2027, as the sheet starts: nothing recorded goes, so it does not ask again, and she stops at December.
+    // 2027's table then counts 1, 2 with no gap where she was.
     await pg.click('[data-action=pick-start]');
     check(!(await pg.locator('.pick-list [aria-checked=true]').count()), 'picking starts again with nothing ticked');
-    await pickRow('阿明').click();
+    await pickRow('阿花').click();
     await pg.click('[data-action=pick-delete]');
     await save();
     await closed();
-    check(!(await pg.locator('#confirm.open').count()) && (await txt('.roster-item:has-text("阿明")')).includes('到2026年12月') && !(await pg.locator('.pick-list').count()),
-      'from 2027, 阿明 stops at December 2026 without a second question');
+    check(!(await pg.locator('#confirm.open').count()) && (await txt('.roster-item:has-text("阿花")')).includes('到2026年12月') && !(await pg.locator('.pick-list').count()),
+      'from 2027, 阿花 stops at December 2026 without a second question');
+    await pg.click('.tab:has-text("全年表")');
+    await pg.click('.period-btn[aria-label=下一年]');
+    await pg.waitForSelector('.period-title:has-text("2027年")');
+    const numbered = () => pg.$$eval('.grid tbody tr', (rows) => rows.map((tr) => `${tr.querySelector('.gnum')!.textContent} ${tr.querySelector('.gname')!.textContent}`).join());
+    check((await numbered()) === '1 阿福,2 阿明', '2027 counts 阿福 1 and 阿明 2: no gap where 阿花 stopped');
     await pg.click('.toast-btn');
-    check(!(await txt('.roster-item:has-text("阿明")')).includes('到2026年12月'), '撤销 puts him back as he was');
+    check((await numbered()) === '1 阿福,2 阿花,3 阿明', '撤销 puts her back as she was');
+    await pg.click('.tab:has-text("名单")');
+    await pg.waitForSelector('.roster');
     // 阿花 and 阿明 from 2026: both joined this year, so both go, with 阿花's RM 20
     await pg.click('[data-action=pick-start]');
     await pickRow('阿花').click();

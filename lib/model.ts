@@ -221,6 +221,15 @@ function receiptOf(s: State, memberId: string, month: string): Receipt | null {
 function memberHasReceipts(s: State, memberId: string): boolean {
   return s.receipts.some((r) => r.memberId === memberId);
 }
+/**
+ * The numbers beside the names in 名单: everyone still giving in `month`, in list order from 1, so
+ * they match that month's page. Someone who has stopped by then keeps their place but has no number.
+ */
+function rosterNumbers(s: State, fundId: string, month: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const m of fundMembers(s, fundId)) if (!m.endMonth || m.endMonth >= month) out.set(m.id, out.size + 1);
+  return out;
+}
 /** Members shown on a month page: everyone active that month, plus anyone who paid for it. */
 function membersForMonth(s: State, fundId: string, month: string): Member[] {
   const paid = new Set(s.receipts.filter((r) => r.fundId === fundId && r.month === month).map((r) => r.memberId));
@@ -288,16 +297,15 @@ function yearGrid(s: State, fundId: string, year: number) {
   const months = monthsOfYear(year);
   const first = months[0];
   const last = months[11];
-  const all = fundMembers(s, fundId);
-  const numberOf = new Map(all.map((m, i) => [m.id, i + 1]));
-  const members = all.filter(
+  const members = fundMembers(s, fundId).filter(
     (m) =>
       (m.startMonth <= last && (!m.endMonth || m.endMonth >= first)) ||
       s.receipts.some((r) => r.memberId === m.id && r.month >= first && r.month <= last)
   );
-  const rows = members.map((m) => {
+  // Numbered 1, 2, 3… among that year's people, so someone who stopped leaves no gap.
+  const rows = members.map((m, i) => {
     const cells = months.map((month) => ({ month, receipt: receiptOf(s, m.id, month), active: activeIn(m, month) }));
-    return { member: m, no: numberOf.get(m.id)!, cells, total: cells.reduce((t, c) => t + (c.receipt ? c.receipt.amount : 0), 0) };
+    return { member: m, no: i + 1, cells, total: cells.reduce((t, c) => t + (c.receipt ? c.receipt.amount : 0), 0) };
   });
   const received = months.map((mo) => sum(s.receipts.filter((r) => r.fundId === fundId && r.month === mo)));
   const payouts = months.map((mo) => payoutsFor(s, fundId, mo));
@@ -744,7 +752,7 @@ const L = {
   // money
   parseAmount, fmtNum, fmtPlain, fmtMoney,
   // state + lookups
-  emptyState, getFund, getMember, getPayout, fundMembers, activeIn, receiptOf, memberHasReceipts,
+  emptyState, getFund, getMember, getPayout, fundMembers, rosterNumbers, activeIn, receiptOf, memberHasReceipts,
   membersForMonth, payoutsFor, balanceThrough, cashOnHand, prepaidAfter, monthSummary, yearGrid,
   // mutations
   addFund, updateFund, deleteFund, setMonthNote,
