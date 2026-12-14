@@ -15,11 +15,13 @@ The interface is Simplified Chinese with large text, and amounts are in RM (you 
 
 ## Current status
 
-Last checked on 13 Dec 2026.
+Last checked on 14 Dec 2026.
 
-https://mum.franklee.asia/ runs version 2.7.0, deployed from the `dev` branch on 13 Dec 2026. 2.0.0 was the 1.5.0 app rebuilt with Next.js and React, plus a desktop layout and without the demo. **The 2.x versions were checked in desktop Chrome at a phone's size, not yet on a real phone.**
+https://mum.franklee.asia/ runs version 2.9.2, deployed from the `dev` branch on 14 Dec 2026. 2.0.0 was the 1.5.0 app rebuilt with Next.js and React, plus a desktop layout and without the demo. **The 2.x versions were checked in desktop Chrome at a phone's size, not yet on a real phone.**
 
-2.7.0 went live on 13 Dec 2026. Under 全年表, a red button 「从 <year> 年起删除一些人」 (the year shown) takes a run of people off by the numbers beside their names, for example 39 到 50. The sheet lists who goes and the receipts and money that go with them, asks once, and 撤销 puts it all back. Their receipts from that January on are deleted and earlier years are not touched: someone with records before that year stays on 名单, stopped at the December before, and someone with none is deleted. It was made to take No.39–50 off 福生; done from 2027 it keeps all of 2026. It was checked in desktop Edge at a phone's size, at normal and 特大 text, not yet on a real phone.
+2.9.2 went live on 14 Dec 2026. The number beside a name is the person's place among that year's people (the rows of 全年表), the same on every page of that year. Someone who stops keeps their number until December, so nobody else's number moves during the year; on 1 January the numbers close up with no gap. A month page skips the number of someone who stopped earlier that year. 2.9.1, live earlier the same day, counted 1, 2, 3… on each page instead: that closed the gap in 2027, but it also renumbered this year after people stopped in the spring.
+
+2.9.0 went live on 13 Dec 2026. People are deleted from 名单: 「选择要删除的人」 turns the names into tick boxes, and 「删除 N 人」 asks from which year they go, starting at next year so nothing recorded is lost. The sheet lists who goes, with the receipts and money that go with them; it asks once more only if receipts would be deleted, and 撤销 puts it all back. Receipts from that January on are deleted and earlier years are not touched: someone with records before that year stays on 名单, stopped at the December before, and someone with none is deleted. This replaced 2.7.0's red button under 全年表, which took a run of numbers such as 39 到 50, and 2.8.0's tick boxes in 全年表, both also live on 13 Dec. 放生 No.39–50 were taken off this way on 13 Dec, from 2027, keeping all of 2026. 2.9.x was checked in desktop Edge at a phone's size, at normal and 特大 text, and on the real book in desktop Chrome; not yet on a real phone.
 
 2.6.0 went live on 24 Nov 2026. In 名单, a person is moved by dragging: each row has a six-dot handle on the right, and pressing it and dragging up or down moves that person, with the page scrolling when the row is held near the top or bottom. The ↑ ↓ buttons are gone; on a keyboard, ↑ ↓ on a handle move the person one place. A line above the list says how. It was checked with a mouse and with touch events in desktop Chrome and Edge, not yet with a finger on a real phone.
 
@@ -31,11 +33,11 @@ https://mum.franklee.asia/ runs version 2.7.0, deployed from the `dev` branch on
 
 | Copy | Version | Backup |
 |---|---|---|
-| https://mum.franklee.asia/ | 2.7.0 | Automatic, to the family's backup server |
-| Branch `dev` | 2.7.0 | Automatic |
+| https://mum.franklee.asia/ | 2.9.2 | Automatic, to the family's backup server |
+| Branch `dev` | 2.9.2 | Automatic |
 | Branch `main` | 2.0.1 | Automatic |
 
-To go back to 2.6.0: `npx wrangler@4.158.0 rollback 68746146-0170-4096-bb98-60116b5de372`. To go back to 1.5.0: `npx wrangler@4.158.0 rollback cff2a828-edf0-41cd-81eb-416fa8cb617a`. The tag `pi-server-as-installed` keeps 1.6.0 with the backup server's files exactly as they were installed on the Pi.
+To go back to 2.9.1: `npx wrangler@4.158.0 rollback b3e22c67-e950-4725-a984-9182f2008473`. To go back to 1.5.0: `npx wrangler@4.158.0 rollback cff2a828-edf0-41cd-81eb-416fa8cb617a`. The tag `pi-server-as-installed` keeps 1.6.0 with the backup server's files exactly as they were installed on the Pi.
 
 What 2.0.0 changes:
 
